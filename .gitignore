@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.pageindex_store*/
+.DS_Store
+.env
+.env.*
+*.log

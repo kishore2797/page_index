@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import List, Optional
 
 
 @dataclass
@@ -7,6 +8,7 @@ class PageDocument:
     url: str
     content: str
     category: str = "general"
+    pages: Optional[List[str]] = None
 
 
 @dataclass
@@ -16,3 +18,7 @@ class IndexedChunk:
     page_url: str
     category: str
     text: str
+    page_number: int = 1
+    section_path: str = ""
+    contains_table: bool = False
+    citation: str = ""

@@ -1,80 +1,81 @@
 ![Banner](https://raw.githubusercontent.com/kishore2797/page_index/main/assets/banner.png)
 
-# 🚀 Practical PageIndex (Local, End-to-End)
+# Practical PageIndex (Local, End-to-End)
 
-This repository is a **practical PageIndex-style implementation** focused on the core concept behind [`VectifyAI/PageIndex`](https://github.com/VectifyAI/PageIndex):
+[![CI](https://github.com/kishore2797/page_index/actions/workflows/ci.yml/badge.svg)](https://github.com/kishore2797/page_index/actions/workflows/ci.yml)
 
-1. 📥 collect page-like documents,
-2. 🧹 normalize and chunk content,
-3. 🗂️ build a searchable index,
-4. 🔎 run semantic-ish retrieval over indexed pages.
+Zero-dependency Python 3 implementation of page-boundary-preserving document indexing and TF-IDF retrieval with hierarchical section tracking, atomic Markdown table preservation, and structured page citations.
 
-> ⚠️ Note: Network restrictions in this environment blocked direct access to `https://github.com/VectifyAI/PageIndex`, so this implementation follows the same product concept (page ingestion + indexing + retrieval) with a fully runnable local example.
+## Architecture
 
-## ✨ What you get
-
-- 📦 A clean Python package: `pageindex_example/`
-- 📄 Ingestion from local JSON (or HTTP URLs, optional)
-- ✂️ Chunking + metadata retention
-- 🧠 TF-IDF vector index for practical retrieval without paid APIs
-- 💻 CLI commands to ingest, build index, and query
-- ✅ Tests for chunking and ranking behavior
-
-## 🧱 Project structure
-
-- `pageindex_example/models.py` - dataclasses for `PageDocument` and `IndexedChunk`
-- `pageindex_example/crawler.py` - load docs from local JSON and optional URL fetching
-- `pageindex_example/indexer.py` - chunking, TF-IDF fitting, persistence, querying
-- `pageindex_example/cli.py` - command line entrypoint
-- `examples/pages.json` - sample dataset
-- `tests/test_indexer.py` - unit tests
-
-## ⚡ Quickstart
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+```mermaid
+flowchart LR
+  Input["JSON / HTML / Multi-Page Docs"] --> Crawler["crawler.py (load + HTML strip)"]
+  Crawler --> Splitter["split_pages (\\f, <!-- page: N -->, pages[])"]
+  Splitter --> Parser["Section & Table Parser (# headings, | tables |)"]
+  Parser --> Chunker["Page-Scoped Chunker (never crosses pages)"]
+  Chunker --> Index["TF-IDF Indexer + JSON Persistence"]
+  Index --> Query["query() -> score + page_number + section_path + citation"]
 ```
 
-### 1️⃣ Build an index
+## Capabilities
+
+- **Zero external dependencies**: Uses Python 3 standard library only (`dataclasses`, `json`, `math`, `re`, `unittest`).
+- **Page-boundary preservation**: Supports explicit `pages: [...]`, `\f` form-feed breaks, `<!-- page: N -->`, `[[page:N]]`, and `--- page N ---` markers so chunks never span across page boundaries.
+- **Section hierarchy tracking**: Maintains a Markdown heading stack (`#` -> `##` -> `###`) per page and attaches `section_path` (e.g. `Overview > Pricing Tiers`) to each chunk and citation.
+- **Table-aware chunking**: Keeps Markdown pipe tables intact inside chunks (`contains_table: true`) rather than slicing rows mid-table.
+- **Persistence & compatibility**: `save()` / `load()` round-trips `chunks.json` and `idf.json` while staying backward-compatible with legacy chunk stores.
+
+## Project Structure
+
+- `pageindex_example/models.py` — `PageDocument` and `IndexedChunk` dataclasses (`page_number`, `section_path`, `contains_table`, `citation`)
+- `pageindex_example/crawler.py` — JSON ingestion and sanitized HTML title/text extraction (`<script>`/`<style>` removal)
+- `pageindex_example/indexer.py` — `split_pages`, section/table parser, `PageIndexer` TF-IDF build/query/save/load
+- `pageindex_example/cli.py` — CLI (`demo`, `build`, `query`)
+- `examples/pages.json` — sample dataset
+- `tests/test_indexer.py` — deterministic offline `unittest` suite
+
+## Quickstart
+
+### 1. Run offline end-to-end demo
 
 ```bash
-python -m pageindex_example.cli build \
+python3 -m pageindex_example.cli demo --text "enterprise latency SLO" --top-k 2
+```
+
+Sample output:
+
+```json
+[
+  {
+    "score": 0.4199,
+    "chunk_id": "https://example.com/cloud-reference#p1-chunk-1",
+    "title": "Cloud Cost & Latency Reference",
+    "url": "https://example.com/cloud-reference",
+    "category": "architecture",
+    "page_number": 1,
+    "section_path": "Overview > Pricing Tiers",
+    "contains_table": true,
+    "citation": "Cloud Cost & Latency Reference | p.1 | Overview > Pricing Tiers | https://example.com/cloud-reference",
+    "text": "| Tier | Latency SLO | Monthly Quota |\n| --- | --- | --- |\n| Starter | 120ms | 100k queries |\n| Enterprise | 45ms | 10M queries |"
+  }
+]
+```
+
+### 2. Build & query your own index
+
+```bash
+python3 -m pageindex_example.cli build \
   --input examples/pages.json \
   --output-dir .pageindex_store
-```
 
-### 2️⃣ Query the index
-
-```bash
-python -m pageindex_example.cli query \
+python3 -m pageindex_example.cli query \
   --index-dir .pageindex_store \
-  --text "how do i manage crawl budget"
+  --text "crawling sitemap indexing"
 ```
 
-### 3️⃣ Optional: index live URLs directly
+## Testing
 
 ```bash
-python -m pageindex_example.cli build \
-  --url https://developers.google.com/search/docs/crawling-indexing \
-  --url https://developer.mozilla.org/en-US/docs/Web/JavaScript \
-  --output-dir .pageindex_store_live
+python3 -m unittest discover -s tests -v
 ```
-
-## 📊 Example output
-
-The query command returns best-matching chunks with score, source URL, and content snippet:
-
-- 🎯 score
-- 🏷️ page title
-- 🌐 source URL
-- 📝 chunk text
-
-## 🛠️ Why this is practical
-
-This gives you an immediately usable pattern for PageIndex-like workflows in production:
-
-- 🔁 replace TF-IDF with embeddings (OpenAI, bge, e5, etc.)
-- 🗃️ swap file persistence for a vector DB (pgvector, Qdrant, Weaviate)
-- 🤝 keep the same ingestion/chunking/query contract.

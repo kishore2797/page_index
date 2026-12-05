@@ -20,8 +20,9 @@ def load_documents_from_json(path: str | Path) -> List[PageDocument]:
             PageDocument(
                 title=item["title"],
                 url=item["url"],
-                content=item["content"],
+                content=item.get("content", ""),
                 category=item.get("category", "general"),
+                pages=item.get("pages"),
             )
         )
     return docs
@@ -31,8 +32,8 @@ def _extract_title_and_text(html: str) -> tuple[str, str]:
     title_match = re.search(r"<title[^>]*>(.*?)</title>", html, flags=re.IGNORECASE | re.DOTALL)
     title = unescape(title_match.group(1).strip()) if title_match else "Untitled"
 
-    cleaned = re.sub(r"<script[\\s\\S]*?</script>", " ", html, flags=re.IGNORECASE)
-    cleaned = re.sub(r"<style[\\s\\S]*?</style>", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<style[\s\S]*?</style>", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"<[^>]+>", " ", cleaned)
     text = unescape(" ".join(cleaned.split()))
     return title or "Untitled", text
